@@ -1,8 +1,8 @@
 #--------------------------------------------
-#-----PixelQuest Version 5.1.39--------------
+#-----PixelQuest Version 5.1.42--------------
 #--------------------------------------------
 #-----Created:       25 Nov 2026 | 15:08-----
-#-----Last modified: 03 Dec 2026 | 12:49-----
+#-----Last modified: 07 Dec 2026 | 17:10-----
 #--------------------------------------------
 #-----Created by Dan-------------------------
 #--------------------------------------------
@@ -52,6 +52,9 @@
 #-37--Added audio files for sound effects----
 #-38--Added map capabilities-----------------
 #-39--Fixed audio bugs with emulator---------
+#-40--Fixed maps-----------------------------
+#-41--Changed get_audio typo to get_time-----
+#-42--Fixed map function---------------------
 
 #--------------------------------------------
 #-----Tkinter--------------------------------
@@ -65,7 +68,7 @@
 
 def load_tkinter():
   global window, start_time, top_frame, bottom_frame, version, screen_height, screen_width, tk, t, r, pygame
-  version = "5.1.37"
+  version = "5.1.42"
   text_colours()
   import time
   start_time = time.time()
@@ -246,10 +249,10 @@ def play_audio_init():
   audio_error = False
   try:
     pygame.mixer.init()
-  except pygame.error:
+  except pygame.error as error:
     audio_error = True
     time = get_time()
-    print(f"{TEXT_RED}NO AUDIO: {time:.3f}{RESET}")
+    print(f"{TEXT_RED}NO AUDIO: {error} {time:.3f}{RESET}")
   time = get_time()
   print(f"{TEXT_BLUE}Initiated audio: {time:.3f}{RESET}")
 
@@ -258,10 +261,10 @@ def play_audio_load(filename):
   if not audio_error:
     try:
         pygame.mixer.music.load(filename)
-    except pygame.error:
+    except pygame.error as error:
       audio_error = True
-      time = get_audio()
-      print(f"{TEXT_RED}NO AUDIO: {time:.3f}{RESET}")
+      time = get_time()
+      print(f"{TEXT_RED}NO AUDIO: {error} {time:.3f}{RESET}")
 
 def play_audio(filename):
   global audio_error
@@ -271,10 +274,10 @@ def play_audio(filename):
       pygame.mixer.music.play(-1)
       time = get_time()
       print(f"{TEXT_BLUE}Playing audio: {filename} {time:.3f}{RESET}")
-    except pygame.error:
+    except pygame.error as error:
       audio_error = True
-      time = get_audio()
-      print(f"{TEXT_RED}NO AUDIO: {time:.3f}{RESET}")
+      time = get_time()
+      print(f"{TEXT_RED}NO AUDIO: {error} {time:.3f}{RESET}")
 
 def play_audio_sfx(filename):
   global audio_error
@@ -284,21 +287,22 @@ def play_audio_sfx(filename):
       sound.play()
       time = get_time()
       print(f"{TEXT_BLUE}Playing sfx: {filename} {time:.3f}{RESET}")
-    except pygame.error:
+    except pygame.error as error:
       audio_error = True
-      time = get_audio()
-      print(f"{TEXT_RED}NO AUDIO: {time:.3f}{RESET}")
+      time = get_time()
+      print(f"{TEXT_RED}NO AUDIO: {error} {time:.3f}{RESET}")
 
 def play_audio_stop(filename):
   global audio_error
   if not audio_error:
     try: 
       pygame.mixer.music.stop()
+      time = get_time()
       print(f"{TEXT_BLUE}Stopping audio: {filename} {time:.3f}{RESET}")
-    except pygame.error:
+    except pygame.error as error:
       audio_error = True
-      time = get_audio()
-      print(f"{TEXT_RED}NO AUDIO: {time:.3f}{RESET}")
+      time = get_time()
+      print(f"{TEXT_RED}NO AUDIO: {error} {time:.3f}{RESET}")
 
 def play_audio_pause(filename):
   global audio_error
@@ -307,10 +311,10 @@ def play_audio_pause(filename):
       pygame.mixer.music.pause()
       time = get_time()
       print(f"{TEXT_BLUE}Pausing audio: {filename} {time:.3f}{RESET}")
-    except pygame.error:
+    except pygame.error as error:
       audio_error = True
-      time = get_audio()
-      print(f"{TEXT_RED}NO AUDIO: {time:.3f}{RESET}")
+      time = get_time()
+      print(f"{TEXT_RED}NO AUDIO: {error} {time:.3f}{RESET}")
 
 #--------------------------------------------
 #-----Drawing--------------------------------
@@ -320,11 +324,11 @@ def draw_screen():
   def draw_screen_menu():
     button = draw_screen_button(30, 20, "Back", lambda: button_press("back_from_menu", button))
   def draw_screen_gamescreen():
-    draw_screen_label(200, 20, f"x: {char_x}/{c_x:.3f} y: {char_y}/{c_y:.3f}")
-    draw_sqr_complex(c_x, c_y, (c_x + tile_size_x), (c_y + tile_size_y), "blue")
+    draw_screen_label(200, 20, f"x: {character_x}/{screen_x:.3f} y: {character_y}/{screen_y:.3f}")
+    draw_sqr_complex(screen_width/2, screen_height/2, screen_width/2 + tile_size_x, screen_height/2 + tile_size_y, "blue")
     draw_screen_label(300, 20, f"{name}")
     draw_exit_button()
-    button = draw_screen_button(screen_width - 30, 20, "Menu ☰", lambda: button_press("menu", button))
+    button = draw_screen_button(screen_width - (screen_width / screen_resolution_x), 20, "Menu ☰", lambda: button_press("menu", button))
   if current_screen == "game screen":
     draw_screen_gamescreen()
   elif current_screen == "menu":
@@ -366,80 +370,39 @@ def draw_sqr(top_left_x, top_left_y, size, colour):
   print(f"{TEXT_BLUE}Added square: {time:.3f}{RESET}")
 
 def draw_map():
-  global mapname
-  map_width = len(mapname[0])
-  map_height = len(mapname)
-  start_x = char_x - width
-  start_y = char_y - height
-  for y in mapname:
-    for x in y:
+  grid = maps[mapname]
+  rows = len(grid)
+  cols = len(grid[0])
+
+  colours = {
+    3: "green",
+    4: "dark green",
+    5: "grey",
+    12: "dark blue",
+  }
+
+  start_x = character_x - screen_width // 2
+  start_y = character_y - screen_height // 2
+  map_width = screen_x2 - screen_x1
+  map_height = screen_y2 - screen_y1
+  tile_width = map_width / cols
+  tile_height = map_height / rows
+
+  for y, row in enumerate(grid):
+    for x, tile in enumerate(row):
       map_x = start_x + x
       map_y = start_y + y
-      #Out of screen
-      if map_x < 0 or map_x >= map_width or map_y < 0 or map_y >= map_height:
-        draw_sqr(c_x, c_y, screen_resolution, "black")
-      #Player
-      elif map_x == char_x and map_y == char_y:
-        draw_sqr(c_x, c_y, screen_resolution, "cyan")
-      # Map
-      elif mapname[map_y][map_x] == 0:
-        draw_sqr(c_x, c_y, screen_resolution, "grey")
-      elif mapname[map_y][map_x] == 1:
-        draw_sqr(c_x, c_y, screen_resolution, "teal")
-      elif mapname[map_y][map_x] == 2:
-        draw_sqr(c_x, c_y, screen_resolution, "brown")
-      elif mapname[map_y][map_x] == 3:
-        draw_sqr(c_x, c_y, screen_resolution, "light green")
-      elif mapname[map_y][map_x] == 4:
-        draw_sqr(c_x, c_y, screen_resolution, "dark green")
-      elif mapname[map_y][map_x] == 5:
-        draw_sqr(c_x, c_y, screen_resolution, "dark grey")
-      elif mapname[map_y][map_x] == 6:
-        draw_sqr(c_x, c_y, screen_resolution, "grey")
-      elif mapname[map_y][map_x] == 7:
-        draw_sqr(c_x, c_y, screen_resolution, "light grey")
-      elif mapname[map_y][map_x] == 8:
-        draw_sqr(c_x, c_y, screen_resolution, "red")
-      elif mapname[map_y][map_x] == 9:
-        draw_sqr(c_x, c_y, screen_resolution, "gold")
-      elif mapname[map_y][map_x] == 10:
-        draw_sqr(c_x, c_y, screen_resolution, "green")
-      elif mapname[map_y][map_x] == 11:
-        draw_sqr(c_x, c_y, screen_resolution, "light blue")
-      elif mapname[map_y][map_x] == 12:
-        draw_sqr(c_x, c_y, screen_resolution, "dark brown")
-      elif mapname[map_y][map_x] == 13:
-        draw_sqr(c_x, c_y, screen_resolution, "dark blue")
-      elif mapname[map_y][map_x] == 55:
-        draw_sqr(c_x, c_y, screen_resolution, "black")
-      elif mapname[map_y][map_x] == 33:
-        draw_sqr(c_x, c_y, screen_resolution, "dark green")
-      elif mapname[map_y][map_x] == 66:
-        draw_sqr(c_x, c_y, screen_resolution, "grey")
-      elif mapname[map_y][map_x] == 99:
-        draw_sqr(c_x, c_y, screen_resolution, "red")
-      elif mapname[map_y][map_x] == 14:
-        draw_sqr(c_x, c_y, screen_resolution, "orange")
-      elif mapname[map_y][map_x] == 222:
-        draw_sqr(c_x, c_y, screen_resolution, "dark orange")
-      elif mapname[map_y][map_x] == 15:
-        draw_sqr(c_x, c_y, screen_resolution, "dark brown")
-      elif mapname[map_y][map_x] == 151:
-        draw_sqr(c_x, c_y, screen_resolution, "dark brown")
-      elif mapname[map_y][map_x] == 152:
-        draw_sqr(c_x, c_y, screen_resolution, "dark brown")
-      elif mapname[map_y][map_x] == 153:
-        draw_sqr(c_x, c_y, screen_resolution, "dark brown")
-      #NPCs
-      elif mapname[map_y][map_x] == 301:
-        draw_sqr(c_x, c_y, screen_resolution, "blue")
-      elif mapname[map_y][map_x] == 302:
-        draw_sqr(c_x, c_y, screen_resolution, "blue")
-      #special story blocks
-      elif mapname[map_y][map_x] == 101:
-        draw_sqr(c_x, c_y, screen_resolution, "grey")
-      elif mapname[map_y][map_x] == 102:
-        draw_sqr(c_x, c_y, screen_resolution, "light green") 
+      x1 = screen_x1 + x * tile_width
+      y1 = screen_y1 + y * tile_height
+      if tile in colours: colour = colours[tile]
+      if map_x < 0 or map_y < 0 or screen_width >= map_x or screen_height >= map_height: colour = colours[tile]
+      else: colour = "black"
+      canvas.create_rectangle(
+        x1, y1, x1 + tile_width, y1 + tile_height,
+        fill=colour
+      )
+
+  print("Map rendered")
   
 #--------------------------------------------
 #-----Console--------------------------------
@@ -467,7 +430,7 @@ def mouse_click(event):
 #--------------------------------------------
 
 def init_game_var():
-  global name, hp, mp, max_hp, max_mp, lvl, x, y, c_x, c_y, cam_x, cam_y, is_gameloop, key, screen_x1, screen_x2, screen_y1, screen_y2, mapname, tile_size_x, tile_size_y, current_screen, char_x, char_y, width, height, screen_resolution, audio_error
+  global name, hp, mp, max_hp, max_mp, lvl, x, y, screen_x, screen_y, cam_x, cam_y, is_gameloop, key, screen_x1, screen_x2, screen_y1, screen_y2, mapname, tile_size_x, tile_size_y, current_screen, character_x, character_y, width, height, screen_resolution, audio_error, screen_resolution_x, screen_resolution_y, frames
 
   current_screen = "game screen"
   screen_x1 = 30
@@ -476,9 +439,8 @@ def init_game_var():
   screen_y2 = screen_height - 30
 
   screen_resolution = 30 #How many tiles per screen
-  
-  width = 30
-  height = 30
+  screen_resolution_x = 30
+  screen_resolution_y = 30
   
   tile_size_x = (screen_x2 - screen_x1)/screen_resolution
   tile_size_y = (screen_y2 - screen_y1)/screen_resolution
@@ -489,22 +451,26 @@ def init_game_var():
   max_hp = 0
   max_mp = 0
   lvl = 0
-  c_x = 0
-  c_y = 0
+  screen_x = 0
+  screen_y = 0
 
-  char_x = 0
-  char_y = 0
+  character_x = 0
+  character_y = 0
 
   is_gameloop = False
   key = ""
-  mapname = ramu_castle_map
+  mapname = "ramu_castle_map"
 
   audio_error = False
 
-def maps():
-  global ramu_castle_map, ramu_castle_map_floor_2, world_map, ladar, ladar_floor_1, ladar_floor_2, twilight_town
+  frames = 0
+
+def load_maps():
+  global maps
   #all maps are rectangles so map_width = len(mapname[0]).
-  ramu_castle_map = [
+
+  maps = {
+  "ramu_castle_map": [
     [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3],
     [3,3,3,3,3,3,3,3,3,3,5,5,5,5,5,5,5,6,6,5,5,5,5,6,6,5,5,5,5,5,3,3,3,3,3,3,3,3,3,3],
     [3,3,3,3,3,3,3,3,3,5,5,5,6,6,5,5,5,6,6,5,5,6,6,5,5,5,6,6,5,5,3,3,3,3,3,3,3,3,3,3],
@@ -520,9 +486,9 @@ def maps():
     [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,4,3,3,3,3,3,3,3,3,3,3],
     [3,4,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3],
     [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,12,12,12,12,3,3,3,3,3,3,3,3,3,3,3,3,3,4,3,3,3,3],
-  ]
+  ],
 
-  ramu_castle_map_floor_2 = [
+  "ramu_castle_map_floor_2": [
     [7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7],
     [7,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,8,0,9,9,9,0,8,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,7],
     [7,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,8,0,9,8,9,0,8,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,7],
@@ -538,9 +504,9 @@ def maps():
     [7,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,7],
     [7,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,7],
     [7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7],
-  ]
+  ],
   
-  world_map = [
+  "world_map": [
     [ 1,  1, 11, 13, 11, 13, 11, 11, 13, 11, 1 , 13, 13, 13,   1, 13, 11, 11, 13,  1, 13, 11],
     [ 1, 11,  1, 11, 13, 13, 13, 11,  1,  1, 11, 13,  1, 11,  13,  1,  1, 13, 13, 11,  1, 13],
     [11, 13,  5,  5,  5,  5,  5,  5,  5, 11, 13, 13, 13,  1,   5,  5,  1,  1, 11, 13, 11, 11],
@@ -558,9 +524,9 @@ def maps():
     [ 1,  1, 11, 13, 11, 13, 11, 11,  5,102,  5,  5,  5,  5,  13,  1, 13, 13, 11,  1, 11,  1],
     [ 1,  1, 11, 13, 11, 13, 11, 11,  5,101,  5, 13, 13, 13,   1, 13, 11, 11, 13,  1, 13, 11],
     [ 1, 11,  1, 11, 13, 13, 13, 11,  1,  1, 11, 13,  1, 11,  13,  1,  1, 13, 13, 11,  1, 13],
-  ]
+  ],
   
-  ladar = [
+  "ladar": [
     [6,6,6,5,6,6,4,3,3,4,3,4,33],
     [6,5,6,6,6,6,4,4,3,3,3,3,33],
     [6,6,6,6,6,6,4,3,3,4,3,4,33],
@@ -569,9 +535,9 @@ def maps():
     [4,3,3,3,3,4,3,3,3,3,3,3,33],
     [3,4,3,3,3,3,3,3,3,3,3,3,33],
     [33,33,33,33,33,33,33,33,33,33,33,33,33],
-  ]
+  ],
   
-  ladar_floor_1 = [
+  "ladar_floor_1": [
     [6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6],
     [6,7,7,7,6,7,6,6,7,6,7,7,7,7,7,7,6,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,6,7,7,7,7,7,7,7,7,7,6],
     [6,7,12,7,7,7,6,6,7,6,7,7,7,7,7,7,6,7,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,7,6,7,6,6,6,6,6,6,6,7,6],
@@ -612,9 +578,9 @@ def maps():
     [6,7,6,6,6,6,6,6,6,7,6,6,6,6,6,6,6,6,6,6,6,6,7,6,6,6,6,6,6,6,6,6,7,6,6,6,6,6,6,6,6,6,6,6,6,6],
     [6,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,2,6],
     [6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6],
-  ]
+  ],
   
-  ladar_floor_2 = [
+  "ladar_floor_2": [
     [6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6],
     [6,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,6],
     [6,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,6],
@@ -633,9 +599,9 @@ def maps():
     [6,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,6],
     [6,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,2,6],
     [6,66,66,66,66,66,66,66,66,66,66,66,66,66,66,66,66,66,66,66,66,66],
-  ]
+  ],
   
-  twilight_town = [
+  "twilight_town": [
     [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3],
     [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3],
     [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3],
@@ -661,31 +627,29 @@ def maps():
     [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3],
     [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3],
     [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,2,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3],
-  ]
+  ],
+  }
 
   time = get_time()
   print(f"{TEXT_YELLOW}Loaded Maps: {time}{RESET}")
 
 def update_variables():
-  global c_x, c_y, key
+  global screen_x, screen_y, key, character_x, character_y
   if key == None:
     return
   else:
     if key != "":
       if key == "w":
-        c_y -= tile_size_y
+        character_y -= 1
       if key == "a":
-        c_x -= tile_size_x
+        character_x -= 1
       if key == "s":
-        c_y += tile_size_y
+        character_y += 1
       if key == "d":
-        c_x += tile_size_x
+        character_x += 1
       key = ""
 
   view = []
-
-  char_x = c_x / width
-  char_y = c_y / height
 
 #--------------------------------------------
 #-----PixelQuest start-----------------------
@@ -700,7 +664,7 @@ def start_pixelquest():
   label1 = add_label(name)
   label4 = add_label("Saving name...")
   t.sleep(3)
-  maps()
+  load_maps()
   remove_everything()
   add_canvas()
   is_gameloop = True
@@ -713,12 +677,16 @@ def start_pixelquest():
 #--------------------------------------------
 
 def gameloop():
+  global frames
   if is_gameloop:
     update_variables()
     clear_canvas()
-    draw_screen()
     draw_map()
-    window.after(200, gameloop)
+    draw_screen()
+
+  frames += 1
+  print(frames)
+  window.after(200, gameloop)
   
 #--------------------------------------------
 #-----Loading screen-------------------------
@@ -726,7 +694,7 @@ def gameloop():
 
 def start():
   load_tkinter()
-  maps()
+  load_maps()
   init_game_var()
   print(f"{TEXT_YELLOW}Screen dimentions: {screen_width}x{screen_height}{RESET}")
   label = add_label(f"PixelQuest {version}")
@@ -740,10 +708,3 @@ def start():
 #--------------------------------------------
 
 start()
-
-
-
-
-
-
-
