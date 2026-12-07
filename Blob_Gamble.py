@@ -1,3 +1,11 @@
+#------------------------------------------
+#-----Blob-Gamble--------------------------
+#------------------------------------------
+#-----Created by Alexander Deng------------
+#------------------------------------------
+#--------Version 1.2.2---------------------
+#------------------------------------------
+
 import random
 import tkinter as tk
 
@@ -47,17 +55,17 @@ BLOB_TYPES = {
     },
     "King_Blob": {
         "rarity": "Legendary",
-        "CoinsWon": 100,
+        "CoinsWon": 5000,
         "enemyHp": 500,
         "color": "#2488E5",
         "shine": "#87CEFA",
     },
-    "God_Blob": {
+    "Angel_Blob": {
         "rarity": "Mythical",
-        "CoinsWon": 500,
+        "CoinsWon": 10000,
         "enemyHp": 7000,
-        "color": "#fffaf0",
-        "shine": "#ffffff",
+        "color": "#ffaeb9",
+        "shine": "#ffb6c1",
     },
 }
 
@@ -68,8 +76,8 @@ RARITY_WEIGHTS = {
     "Purple_Blob": 13,
     "Shiny_Blue_Blob": 3,
     "Shiny_Orange_Blob": 3,
-    "King_Blob": 0.005,
-    "God_Blob": 0.0001,
+    "King_Blob": 0.05,
+    "Angel_Blob": 0.01,
 }
 
 # Rarities affected by luck boosts
@@ -331,6 +339,92 @@ class BlobGambleApp:
         self.canvas.create_arc(120*s+ox, 176*s, 146*s+ox, 214*s, start=290, extent=140, style=tk.ARC, outline="#1A1A1A", width=1)
         self.canvas.create_arc(234*s+ox, 176*s, 260*s+ox, 214*s, start=110, extent=140, style=tk.ARC, outline="#1A1A1A", width=1)
 
+
+    def draw_angel_slime(self, fill_color, shine_color):
+        """Draws an Angel Slime with feathered wings behind it and a floating halo."""
+        self.canvas.delete("all")
+        s = 200 / 300  # Scale factor from 300x300 to 200x200
+
+        # 0. Feathered Wings (Drawn BEFORE the body so they sit behind the slime)
+        # Left Wing
+        raw_left_wing = [
+            80, 145,   # Shoulder attachment
+            25, 95,    # Upper wing tip
+            15, 125,   # Top feather edge
+            40, 140,   # Feather notch 1
+            18, 155,   # Middle feather tip
+            45, 165,   # Feather notch 2
+            30, 180,   # Bottom feather tip
+            75, 185    # Lower attachment
+        ]
+        self.canvas.create_polygon(
+            [c * s for c in raw_left_wing],
+            fill="#FFFFFF", outline="#87CEFA", width=2, smooth=True
+        )
+
+        # Right Wing
+        raw_right_wing = [
+            220, 145,  # Shoulder attachment
+            275, 95,   # Upper wing tip
+            285, 125,  # Top feather edge
+            260, 140,  # Feather notch 1
+            282, 155,  # Middle feather tip
+            255, 165,  # Feather notch 2
+            270, 180,  # Bottom feather tip
+            225, 185   # Lower attachment
+        ]
+        self.canvas.create_polygon(
+            [c * s for c in raw_right_wing],
+            fill="#FFFFFF", outline="#87CEFA", width=2, smooth=True
+        )
+
+        # 1. Main Body (Shifted down slightly so the halo has room at the top)
+        raw_body = [
+            150, 42, 162, 112, 235, 140, 255, 208, 215, 252,
+            150, 257, 85, 252, 45, 208, 65, 140, 138, 112
+        ]
+        body_points = [coord * s for coord in raw_body]
+        self.canvas.create_polygon(
+            body_points, fill=fill_color, outline="#00008B", width=2, smooth=True
+        )
+
+        # 2. Glossy Highlight
+        raw_highlight = [118, 126, 125, 130, 104, 158, 84, 154]
+        highlight_points = [coord * s for coord in raw_highlight]
+        self.canvas.create_polygon(
+            highlight_points, fill=shine_color, outline="", smooth=True
+        )
+
+        # 3. Eyes
+        self.canvas.create_oval(104*s, 162*s, 146*s, 204*s, fill="white", outline="black", width=2)
+        self.canvas.create_oval(120*s, 176*s, 136*s, 192*s, fill="black")
+
+        self.canvas.create_oval(154*s, 162*s, 196*s, 204*s, fill="white", outline="black", width=2)
+        self.canvas.create_oval(164*s, 176*s, 180*s, 192*s, fill="black")
+
+        # 4. Iconic Wide Smile
+        self.canvas.create_arc(
+            95*s, 165*s, 205*s, 235*s,
+            start=200, extent=140, style=tk.ARC, outline="#DC143C", width=4
+        )
+
+        # 5. Floating Golden Halo (Drawn above the top tip)
+        self.canvas.create_oval(
+            115*s, 14*s, 185*s, 30*s,
+            fill="", outline="#FFD700", width=4
+        )
+        # Thin inner highlight on the halo
+        self.canvas.create_oval(
+            117*s, 15*s, 183*s, 29*s,
+            fill="", outline="#FFFACD", width=1
+        )
+        
+      
+       
+  
+
+
+       
     def buy_luck(self, cost, bonus):
         if self.total_coins >= cost:
             self.total_coins -= cost
@@ -373,8 +467,10 @@ class BlobGambleApp:
         self.coins_header.config(text=f"Total Coins: {self.total_coins}")
 
         # Draw the custom Slime shape with its custom body and shine colors
-        if chosen_blob in {"King_Blob", "God_Blob"}:
+        if chosen_blob in "King_Blob":
             self.draw_king_slime(color, shine)
+        elif chosen_blob in "Angel_Blob":
+            self.draw_angel_slime(color,shine)
         else:
             self.draw_regular_slime(color, shine)
 
@@ -395,3 +491,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
