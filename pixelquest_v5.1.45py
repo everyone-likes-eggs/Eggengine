@@ -1,8 +1,8 @@
 #--------------------------------------------
-#-----PixelQuest Version 5.1.42--------------
+#-----PixelQuest Version 5.1.45--------------
 #--------------------------------------------
 #-----Created:       25 Nov 2026 | 15:08-----
-#-----Last modified: 07 Dec 2026 | 17:10-----
+#-----Last modified: 10 Dec 2026 | 17:15-----
 #--------------------------------------------
 #-----Created by Dan-------------------------
 #--------------------------------------------
@@ -55,6 +55,9 @@
 #-40--Fixed maps-----------------------------
 #-41--Changed get_audio typo to get_time-----
 #-42--Fixed map function---------------------
+#-43--Fixed map rendering--------------------
+#-44--Removed lines betweeen pixels----------
+#-45--Fixed map dimentions-------------------
 
 #--------------------------------------------
 #-----Tkinter--------------------------------
@@ -68,7 +71,7 @@
 
 def load_tkinter():
   global window, start_time, top_frame, bottom_frame, version, screen_height, screen_width, tk, t, r, pygame
-  version = "5.1.42"
+  version = "5.1.45"
   text_colours()
   import time
   start_time = time.time()
@@ -324,7 +327,7 @@ def draw_screen():
   def draw_screen_menu():
     button = draw_screen_button(30, 20, "Back", lambda: button_press("back_from_menu", button))
   def draw_screen_gamescreen():
-    draw_screen_label(200, 20, f"x: {character_x}/{screen_x:.3f} y: {character_y}/{screen_y:.3f}")
+    draw_screen_label(200, 20, f"x: {character_x:.3f} y: {character_y:.3f}")
     draw_sqr_complex(screen_width/2, screen_height/2, screen_width/2 + tile_size_x, screen_height/2 + tile_size_y, "blue")
     draw_screen_label(300, 20, f"{name}")
     draw_exit_button()
@@ -353,9 +356,9 @@ def draw_exit_button():
 
 def draw_sqr_complex(top_left_x, top_left_y, bottom_right_x, bottom_right_y, colour):
   if colour != None:
-    canvas.create_rectangle(top_left_x, top_left_y, bottom_right_x, bottom_right_y, fill=colour)
+    canvas.create_rectangle(top_left_x, top_left_y, bottom_right_x, bottom_right_y, fill=colour, outline="")
   else:
-    canvas.create_rectangle(top_left_x, top_left_y, bottom_right_x, bottom_right_y)
+    canvas.create_rectangle(top_left_x, top_left_y, bottom_right_x, bottom_right_y, outline="")
   time = get_time()
   print(f"{TEXT_BLUE}Added square complex: {time:.3f}{RESET}")
 
@@ -370,39 +373,15 @@ def draw_sqr(top_left_x, top_left_y, size, colour):
   print(f"{TEXT_BLUE}Added square: {time:.3f}{RESET}")
 
 def draw_map():
-  grid = maps[mapname]
-  rows = len(grid)
-  cols = len(grid[0])
-
-  colours = {
-    3: "green",
-    4: "dark green",
-    5: "grey",
-    12: "dark blue",
-  }
-
-  start_x = character_x - screen_width // 2
-  start_y = character_y - screen_height // 2
-  map_width = screen_x2 - screen_x1
-  map_height = screen_y2 - screen_y1
-  tile_width = map_width / cols
-  tile_height = map_height / rows
-
-  for y, row in enumerate(grid):
-    for x, tile in enumerate(row):
-      map_x = start_x + x
-      map_y = start_y + y
-      x1 = screen_x1 + x * tile_width
-      y1 = screen_y1 + y * tile_height
-      if tile in colours: colour = colours[tile]
-      if map_x < 0 or map_y < 0 or screen_width >= map_x or screen_height >= map_height: colour = colours[tile]
-      else: colour = "black"
-      canvas.create_rectangle(
-        x1, y1, x1 + tile_width, y1 + tile_height,
-        fill=colour
-      )
-
-  print("Map rendered")
+  tl_character_x = character_x - screen_resolution_x//2
+  tl_character_y = character_y - screen_resolution_y//2
+  for y, row in enumerate(maps[mapname]): 
+    for x in range(len(row)):
+      if maps[mapname][y][x] in colours:
+        colour = colours[maps[mapname][y][x]]
+      else:
+        colour = "black"
+      draw_sqr_complex(tl_character_x + x * tile_size_x, tl_character_y + y * tile_size_y, (tl_character_x + x * tile_size_x) + tile_size_x, (tl_character_y + y * tile_size_y) + tile_size_y, colour)
   
 #--------------------------------------------
 #-----Console--------------------------------
@@ -430,7 +409,7 @@ def mouse_click(event):
 #--------------------------------------------
 
 def init_game_var():
-  global name, hp, mp, max_hp, max_mp, lvl, x, y, screen_x, screen_y, cam_x, cam_y, is_gameloop, key, screen_x1, screen_x2, screen_y1, screen_y2, mapname, tile_size_x, tile_size_y, current_screen, character_x, character_y, width, height, screen_resolution, audio_error, screen_resolution_x, screen_resolution_y, frames
+  global name, hp, mp, max_hp, max_mp, lvl, x, y, cam_x, cam_y, is_gameloop, key, screen_x1, screen_x2, screen_y1, screen_y2, mapname, tile_size_x, tile_size_y, current_screen, character_x, character_y, width, height, screen_resolution, audio_error, screen_resolution_x, screen_resolution_y, frames, colours
 
   current_screen = "game screen"
   screen_x1 = 30
@@ -439,8 +418,8 @@ def init_game_var():
   screen_y2 = screen_height - 30
 
   screen_resolution = 30 #How many tiles per screen
-  screen_resolution_x = 30
-  screen_resolution_y = 30
+  screen_resolution_x = 25
+  screen_resolution_y = 10
   
   tile_size_x = (screen_x2 - screen_x1)/screen_resolution
   tile_size_y = (screen_y2 - screen_y1)/screen_resolution
@@ -451,8 +430,6 @@ def init_game_var():
   max_hp = 0
   max_mp = 0
   lvl = 0
-  screen_x = 0
-  screen_y = 0
 
   character_x = 0
   character_y = 0
@@ -464,6 +441,15 @@ def init_game_var():
   audio_error = False
 
   frames = 0
+
+  colours = {
+    2: "brown",
+    3: "green",
+    4: "dark green",
+    5: "grey",
+    6: "dark grey",
+    12: "dark blue",
+  }
 
 def load_maps():
   global maps
@@ -634,19 +620,19 @@ def load_maps():
   print(f"{TEXT_YELLOW}Loaded Maps: {time}{RESET}")
 
 def update_variables():
-  global screen_x, screen_y, key, character_x, character_y
+  global key, character_x, character_y
   if key == None:
     return
   else:
     if key != "":
       if key == "w":
-        character_y -= 1
+        character_y += tile_size_y
       if key == "a":
-        character_x -= 1
+        character_x += tile_size_x
       if key == "s":
-        character_y += 1
+        character_y -= tile_size_y
       if key == "d":
-        character_x += 1
+        character_x -= tile_size_x
       key = ""
 
   view = []
@@ -686,7 +672,7 @@ def gameloop():
 
   frames += 1
   print(frames)
-  window.after(200, gameloop)
+  window.after(100, gameloop)
   
 #--------------------------------------------
 #-----Loading screen-------------------------
